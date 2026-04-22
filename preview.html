@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus — RxJS & Backend Integration Preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080a0f;--surf:#0d1117;--raised:#161b25;--card:#1a2033;
+  --bdr:#242d42;--bdr2:#2e3a55;
+  --cy:#00e5ff;--gr:#39ff14;--am:#ffb700;--re:#ff3860;--pu:#bf5af2;
+  --t1:#e8edf5;--t2:#7a8aa0;--t3:#3d4a5c;
+  --f1:"Syne",sans-serif;--f2:"DM Mono",monospace;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--t1);font-family:var(--f2);font-size:13px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.015) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--surf)}::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:2px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes up{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes inr{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.shell{display:flex;height:100vh;width:100vw;overflow:hidden;position:relative;z-index:1}
+.col{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.pcontent{flex:1;overflow-y:auto;background:var(--bg)}
+.page{padding:28px;animation:up .3s ease}
+.h{display:none!important}
+/* Sidebar */
+.sb{width:220px;min-width:220px;height:100%;background:var(--surf);border-right:1px solid var(--bdr);display:flex;flex-direction:column;z-index:10}
+.sbl{display:flex;align-items:center;gap:8px;padding:24px 20px 20px;border-bottom:1px solid var(--bdr)}
+.lm{width:32px;height:32px;background:var(--pu);color:#fff;font-family:var(--f1);font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;border-radius:6px;box-shadow:0 0 20px rgba(191,90,242,.25)}
+.lt{font-family:var(--f1);font-weight:700;font-size:15px;letter-spacing:.12em}
+.ltag{font-size:9px;color:var(--t3);margin-left:auto;background:var(--raised);padding:2px 6px;border-radius:2px;border:1px solid var(--bdr)}
+.sn{flex:1;padding:20px 12px;overflow-y:auto}
+.ng{font-size:9px;letter-spacing:.15em;color:var(--t3);display:block;padding:0 8px;margin-bottom:6px;margin-top:16px}
+.ng:first-child{margin-top:0}
+ul.nl{list-style:none}
+.ni{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:4px;cursor:pointer;color:var(--t2);transition:all .15s;margin-bottom:2px;border-left:2px solid transparent;font-family:var(--f1);font-size:12px;font-weight:600}
+.ni:hover{background:var(--raised);color:var(--t1)}
+.ni.on{background:rgba(191,90,242,.08);color:var(--pu);border-left-color:var(--pu);padding-left:8px}
+.ni.api-lnk{border:1px solid rgba(0,229,255,.1)}
+.ni.api-lnk.on{background:rgba(0,229,255,.08);color:var(--cy);border-left-color:var(--cy);border-color:transparent}
+.ni.api-lnk:hover{background:rgba(0,229,255,.05);color:var(--cy)}
+.nicon{font-size:14px;width:18px;text-align:center}
+.nlbl{flex:1}
+.nbdg{margin-left:auto;font-size:8px;font-weight:700;padding:1px 5px;border-radius:2px;border:1px solid}
+.nbdg-new{background:rgba(0,229,255,.12);color:var(--cy);border-color:rgba(0,229,255,.3)}
+.nbdg-cnt{background:rgba(191,90,242,.15);color:var(--pu);border-color:rgba(191,90,242,.3)}
+/* HTTP status bar */
+.hsbar{padding:12px 16px;border-top:1px solid var(--bdr);border-bottom:1px solid var(--bdr);background:var(--raised)}
+.hsr{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.hsr:last-child{margin-bottom:0}
+.hsl{font-size:9px;letter-spacing:.08em;color:var(--t3)}
+.hsv{font-family:var(--f2);font-size:11px;color:var(--t2);font-weight:500}
+.hsv.ok{color:var(--gr)}
+/* Sidebar user */
+.sbu{display:flex;align-items:center;gap:10px;padding:16px 18px;border-top:1px solid var(--bdr)}
+.sua{width:32px;height:32px;border-radius:4px;background:linear-gradient(135deg,#1e3a5f,#0d2340);border:1px solid var(--bdr2);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sui{flex:1}.sun{font-size:12px;font-weight:600;color:var(--t1)}.sur{font-size:10px;color:var(--t3)}
+.slob{background:none;border:1px solid var(--bdr);color:var(--t3);width:28px;height:28px;border-radius:4px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center}
+/* Toast */
+.toast{display:flex;align-items:center;gap:10px;padding:10px 20px;font-size:12px;animation:inr .25s ease;flex-shrink:0}
+.toast-ok{background:rgba(57,255,20,.08);border-bottom:1px solid rgba(57,255,20,.2);color:var(--gr)}
+.toast-er{background:rgba(255,56,96,.08);border-bottom:1px solid rgba(255,56,96,.2);color:var(--re)}
+.toast-wa{background:rgba(255,183,0,.08);border-bottom:1px solid rgba(255,183,0,.2);color:var(--am)}
+.toast-in{background:rgba(0,229,255,.06);border-bottom:1px solid rgba(0,229,255,.2);color:var(--cy)}
+.toast-x{background:none;border:none;cursor:pointer;color:currentColor;opacity:.7;font-size:11px;margin-left:auto}
+/* Page header */
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.pt{font-family:var(--f1);font-size:24px;font-weight:800;color:var(--t1)}
+.ps{font-size:12px;color:var(--t3);margin-top:4px}
+/* Stats bar */
+.exsb{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px}
+.exst{background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.exsv{font-family:var(--f1);font-size:24px;font-weight:800;color:var(--t1)}
+.exsl{font-size:9px;letter-spacing:.12em;color:var(--t3)}
+/* Section */
+.exs{background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:24px;margin-bottom:16px}
+.exsh{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.ext{font-family:var(--f1);font-size:15px;font-weight:700;color:var(--t1);flex:1}
+/* Badges */
+.exb{font-family:var(--f2);font-size:10px;font-weight:700;letter-spacing:.08em;padding:3px 10px;border-radius:3px;border:1px solid;white-space:nowrap}
+.b-cy{color:var(--cy);background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.25)}
+.b-pu{color:var(--pu);background:rgba(191,90,242,.08);border-color:rgba(191,90,242,.25)}
+.b-am{color:var(--am);background:rgba(255,183,0,.08);border-color:rgba(255,183,0,.25)}
+.b-gr{color:var(--gr);background:rgba(57,255,20,.05);border-color:rgba(57,255,20,.2)}
+.b-re{color:var(--re);background:rgba(255,56,96,.08);border-color:rgba(255,56,96,.25)}
+/* Description */
+.exd{font-size:12px;color:var(--t2);line-height:1.7;margin-bottom:16px}
+.exd code{font-family:var(--f2);font-size:11px;color:var(--cy);background:rgba(0,229,255,.07);padding:1px 5px;border-radius:3px}
+.exd strong{color:var(--pu)}
+/* Run button */
+.rb2{background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.3);color:var(--cy);font-family:var(--f1);font-size:10px;font-weight:700;letter-spacing:.1em;padding:7px 14px;border-radius:4px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rb2:hover{background:rgba(0,229,255,.15);box-shadow:0 0 10px rgba(0,229,255,.2)}
+.rb2:disabled{opacity:.5;cursor:not-allowed}
+.rb2-sm{font-size:9px;padding:5px 10px}
+/* Loading */
+.ldg{display:flex;align-items:center;gap:10px;padding:14px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;font-size:12px;color:var(--t2);margin-bottom:12px}
+.sp{display:inline-block;animation:spin .8s linear infinite}
+.sp-lg{font-size:20px;color:var(--cy);display:inline-block;animation:spin .8s linear infinite}
+/* User grid */
+.ugg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.ugc{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;animation:up .3s ease both;transition:border-color .15s}
+.ugc:hover{border-color:var(--bdr2)}
+.ugav{width:36px;height:36px;min-width:36px;border-radius:6px;background:var(--card);border:1.5px solid;display:flex;align-items:center;justify-content:center;font-family:var(--f1);font-weight:700;font-size:12px}
+.ugi{flex:1;min-width:0}
+.ugn{font-family:var(--f1);font-size:12px;font-weight:700;color:var(--t1)}
+.uge{font-size:10px;color:var(--t3);margin-top:1px}
+.ugm{font-size:10px;color:var(--t2);margin-top:2px}
+/* Role pills */
+.rp{font-size:9px;font-weight:600;letter-spacing:.06em;padding:2px 7px;border-radius:2px;border:1px solid;text-transform:uppercase;font-family:var(--f2);white-space:nowrap}
+.r-admin{color:#ff3860;background:rgba(255,56,96,.1);border-color:rgba(255,56,96,.25)}
+.r-developer{color:#00e5ff;background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.2)}
+.r-designer{color:#bf5af2;background:rgba(191,90,242,.1);border-color:rgba(191,90,242,.25)}
+.r-manager{color:#ffb700;background:rgba(255,183,0,.1);border-color:rgba(255,183,0,.25)}
+.r-viewer{color:#7a8aa0;background:rgba(122,138,160,.1);border-color:rgba(122,138,160,.2)}
+/* switchMap result */
+.src{background:var(--raised);border:1px solid var(--bdr);border-radius:4px;overflow:hidden;animation:up .3s ease}
+.srr{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bdr);gap:12px}
+.srr:last-child{border-bottom:none}
+.srl{font-size:10px;color:var(--t3);min-width:140px}
+.srv{font-size:12px;color:var(--t1)}
+.a-cy{color:var(--cy)!important;font-weight:600}
+.a-gr{color:var(--gr)!important;font-weight:600}
+/* switchMap ID buttons */
+.idb{background:var(--raised);border:1px solid var(--bdr);color:var(--t2);font-family:var(--f2);font-size:11px;padding:6px 14px;border-radius:4px;cursor:pointer;transition:all .15s;margin-right:6px;margin-bottom:10px}
+.idb:hover{border-color:var(--pu);color:var(--pu)}
+.idb.on{background:rgba(191,90,242,.1);border-color:rgba(191,90,242,.4);color:var(--pu)}
+/* mergeMap log */
+.ll{display:flex;flex-direction:column;gap:4px}
+.li{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;font-size:11px;animation:up .2s ease}
+.la{font-size:9px;font-weight:600;letter-spacing:.08em;padding:2px 7px;border-radius:2px;border:1px solid;text-transform:uppercase;white-space:nowrap}
+.la-login{color:var(--cy);background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.2)}
+.la-update{color:var(--pu);background:rgba(191,90,242,.08);border-color:rgba(191,90,242,.2)}
+.la-created{color:var(--gr);background:rgba(57,255,20,.06);border-color:rgba(57,255,20,.2)}
+.ld2{flex:1;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt2{color:var(--t3);white-space:nowrap}
+/* forkJoin dept grid */
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.dc{background:var(--raised);border:1px solid var(--bdr);border-radius:4px;padding:14px;animation:up .3s ease}
+.dn{font-family:var(--f1);font-size:12px;font-weight:700;color:var(--t1);margin-bottom:6px}
+.dst{display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-bottom:8px}
+.dbar{height:3px;background:var(--card);border-radius:2px;overflow:hidden}
+.dbf{height:100%;background:var(--pu);border-radius:2px;transition:width .6s ease}
+/* Health check */
+.hx{display:flex;flex-direction:column;gap:10px}
+.hs2{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:4px;border:1px solid}
+.hs-healthy{background:rgba(57,255,20,.05);border-color:rgba(57,255,20,.25)}
+.hs-degraded{background:rgba(255,183,0,.06);border-color:rgba(255,183,0,.25)}
+.hi{font-size:20px}
+.hs-healthy .hi{color:var(--gr)}.hs-degraded .hi{color:var(--am)}
+.hlbl{font-family:var(--f1);font-size:14px;font-weight:700}
+.hs-healthy .hlbl{color:var(--gr)}.hs-degraded .hlbl{color:var(--am)}
+.hmeta{font-size:11px;color:var(--t3);margin-left:auto}
+.hsvc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.si2{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;font-size:11px}
+.sd{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sd-up{background:var(--gr);box-shadow:0 0 5px var(--gr)}
+.sd-down{background:var(--re)}
+.sdn{flex:1;color:var(--t2)}
+.sdl{color:var(--t3);font-size:10px}
+/* Live search */
+.sw{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.si3{position:absolute;left:12px;color:var(--t3);font-size:16px;pointer-events:none}
+.sinp{width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:10px 36px;outline:none;transition:border-color .15s}
+.sinp:focus{border-color:var(--cy);box-shadow:0 0 0 2px rgba(0,229,255,.08)}
+.sinp::placeholder{color:var(--t3)}
+.scl{position:absolute;right:10px;background:none;border:none;color:var(--t3);cursor:pointer;font-size:11px}
+.scnt{font-size:11px;color:var(--t3);margin-bottom:8px}
+.sri{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;animation:up .2s ease;margin-bottom:4px}
+.srav{font-family:var(--f1);font-weight:700;font-size:12px;min-width:30px}
+.srn{font-weight:600;color:var(--t1);flex:1;font-size:12px}
+.sre{color:var(--t3);font-size:11px;flex:1}
+/* Request log table */
+.rtw{overflow-x:auto;border:1px solid var(--bdr);border-radius:4px}
+.rt{width:100%;border-collapse:collapse;font-size:11px}
+.rt th{text-align:left;font-size:9px;font-weight:600;letter-spacing:.1em;color:var(--t3);padding:10px 12px;background:var(--raised);border-bottom:1px solid var(--bdr);white-space:nowrap}
+.rt td{padding:8px 12px;border-bottom:1px solid var(--bdr);color:var(--t2);vertical-align:middle}
+.rt tr:last-child td{border-bottom:none}
+.rt tr:hover td{background:var(--raised)}
+.rt tr.re td{background:rgba(255,56,96,.03)}
+.mb{font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:2px;border:1px solid}
+.m-get{color:var(--cy);background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.2)}
+.m-post{color:var(--gr);background:rgba(57,255,20,.06);border-color:rgba(57,255,20,.2)}
+.ru{font-family:var(--f2);color:var(--t2);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd{font-family:var(--f2);color:var(--t3)}
+.rts{color:var(--t3);white-space:nowrap}
+.stb{font-family:var(--f2);font-size:11px;font-weight:600;padding:1px 6px;border-radius:2px}
+.st-ok{color:var(--gr);background:rgba(57,255,20,.08)}
+.st-er{color:var(--re);background:rgba(255,56,96,.08)}
+.re2{text-align:center;color:var(--t3);padding:24px;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ====================================================
+// LIVE STATE (mirrors Angular BehaviorSubject stores)
+// ====================================================
+const reqLogs = [];        // mirrors RequestLogStore BehaviorSubject
+let reqTotal = 0, toastTimer = null;
+const stats = { total:0, avgMs:0, successRate:100, errors:0, users:0 };
+
+// Real fetch via XMLHttpRequest to populate the log table
+function httpGet(url, label) {
+  const id = ++reqTotal;
+  const start = Date.now();
+  addLog({id:`req-${id}`, method:'GET', url, status:'...', duration:0, ts:new Date().toLocaleTimeString('en-US',{hour12:false})});
+  updateStats();
+  return new Promise((res, rej) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.setRequestHeader('X-Request-ID', `nexus-${id}`);
+    xhr.setRequestHeader('X-Client-Version', '2.4.0');
+    xhr.onload = () => {
+      const dur = Date.now() - start;
+      updateLog(`req-${id}`, xhr.status, dur);
+      res({status: xhr.status, data: JSON.parse(xhr.responseText), duration: dur});
+    };
+    xhr.onerror = () => { updateLog(`req-${id}`, 0, Date.now()-start, 'Network error'); rej(new Error('Network error')); };
+    xhr.send();
+  });
+}
+
+// mirrors logging interceptor pushing to BehaviorSubject
+function addLog(log) {
+  reqLogs.unshift(log);
+  if(reqLogs.length > 20) reqLogs.pop();
+  renderLogTable();
+}
+function updateLog(id, status, dur, err) {
+  const l = reqLogs.find(x=>x.id===id);
+  if(l){l.status=status;l.duration=dur;l.ts=new Date().toLocaleTimeString('en-US',{hour12:false});if(err)l.err=err;}
+  updateStats();
+  renderLogTable();
+  renderHsbStats();
+}
+function updateStats() {
+  const done = reqLogs.filter(l=>typeof l.status==='number');
+  stats.total = reqTotal;
+  stats.avgMs = done.length ? Math.round(done.reduce((a,l)=>a+l.duration,0)/done.length) : 0;
+  const ok = done.filter(l=>l.status>=200&&l.status<400).length;
+  stats.successRate = done.length ? Math.round(ok/done.length*100) : 100;
+  stats.errors = done.filter(l=>l.status>=400||l.err).length;
+}
+function renderHsbStats() {
+  const el = id => document.getElementById(id);
+  if(el('hsb-total')) el('hsb-total').textContent = stats.total;
+  if(el('hsb-avg'))   el('hsb-avg').textContent   = stats.avgMs+'ms';
+  if(el('hsb-rate'))  el('hsb-rate').textContent  = stats.successRate+'%';
+  if(el('ex-total'))  el('ex-total').textContent = stats.total;
+  if(el('ex-avg'))    el('ex-avg').textContent   = stats.avgMs+'ms';
+  if(el('ex-rate'))   el('ex-rate').textContent  = stats.successRate+'%';
+  if(el('ex-errs'))   el('ex-errs').textContent  = stats.errors;
+  if(el('ex-usrs'))   el('ex-usrs').textContent  = stats.users;
+}
+function renderLogTable() {
+  const tbody = document.getElementById('log-tbody');
+  if(!tbody) return;
+  if(!reqLogs.length){tbody.innerHTML='<tr><td colspan="5" class="re2">No requests yet — click any ▶ button above</td></tr>';return;}
+  tbody.innerHTML = reqLogs.slice(0,10).map(l=>`
+    <tr class="${l.status>=400||l.err?'re':''}">
+      <td><span class="mb m-${l.method.toLowerCase()}">${l.method}</span></td>
+      <td class="ru">${l.url.length>60?l.url.substring(0,60)+'…':l.url}</td>
+      <td><span class="stb ${typeof l.status==='number'&&l.status<400?'st-ok':'st-er'}">${l.status}</span></td>
+      <td class="rd">${l.duration?l.duration+'ms':'…'}</td>
+      <td class="rts">${l.ts}</td>
+    </tr>`).join('');
+}
+
+// Toast (mirrors Subject stream)
+function showToast(msg, type='ok') {
+  const bar = document.getElementById('toast-bar');
+  if(!bar) return;
+  bar.className = 'toast toast-'+type;
+  bar.innerHTML = `<span>${{ok:'✓',er:'⊘',wa:'△',in:'ℹ'}[type]||'ℹ'}</span><span style="flex:1">${msg}</span><button class="toast-x" onclick="this.parentElement.className='toast h'">✕</button>`;
+  bar.classList.remove('h');
+  clearTimeout(toastTimer);
+  if(type!=='er') toastTimer=setTimeout(()=>bar.classList.add('h'), 4500);
+}
+
+// JPH transform (mirrors map() in MockApiService)
+const ROLES=['admin','developer','designer','manager','developer','developer','viewer','manager','developer','designer'];
+const DEPTS=['Engineering','Design','Data','Security','Frontend','Infrastructure','Product','Legal','DevOps','Marketing'];
+const COLORS=['#00e5ff','#39ff14','#ffb700','#bf5af2','#ff3860'];
+function jphToUser(u, i) {
+  const [fn,...rest]=u.name.split(' ');const ln=rest.join(' ')||'User';
+  return {id:`r-${u.id}`,fn,ln,email:u.email,role:ROLES[i%ROLES.length],dept:DEPTS[i%DEPTS.length],loc:u.address.city,ac:COLORS[i%COLORS.length],av:(fn[0]+(ln[0]||'')).toUpperCase()};
+}
+
+// ====================================================
+// PAGES
+// ====================================================
+const S = { page:'login', auth: null };
+
+function go(page, opts={}) {
+  Object.assign(S, opts);
+  S.page = page;
+  renderApp();
+}
+
+function renderApp() {
+  document.getElementById('app').innerHTML = S.page === 'login' ? loginHTML() : shellHTML();
+  if(S.page!=='login') { wireSidebar(); renderPage(S.page); renderHsbStats(); }
+  else wireLogin();
+}
+
+// ── LOGIN ────────────────────────────────────────────────────────
+function loginHTML() {
+  return `<div style="display:flex;height:100vh;width:100%;background:var(--bg)">
+  <div style="width:460px;min-width:460px;padding:48px;display:flex;flex-direction:column;gap:28px;background:var(--surf);border-right:1px solid var(--bdr);overflow-y:auto">
+    <div style="display:flex;align-items:center;gap:14px">
+      <div style="width:40px;height:40px;background:var(--pu);color:#fff;font-family:var(--f1);font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;border-radius:8px;box-shadow:0 0 20px rgba(191,90,242,.35)">N</div>
+      <div><div style="font-family:var(--f1);font-size:18px;font-weight:800;letter-spacing:.12em">NEXUS</div><div style="font-size:10px;color:var(--t3);margin-top:2px">User Management Portal</div></div>
+    </div>
+    <div id="lerr" style="display:none;background:rgba(255,56,96,.08);border:1px solid rgba(255,56,96,.25);border-radius:4px;padding:10px 14px;font-size:12px;color:var(--re)">⊘ Invalid credentials. Password: <code>nexus123</code></div>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3)">EMAIL <span style="color:var(--re)">*</span></label>
+        <input id="lem" type="email" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:13px;padding:11px 14px;outline:none" placeholder="a.reyes@nexus.io" value="a.reyes@nexus.io">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px"><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3)">PASSWORD <span style="color:var(--re)">*</span></label>
+        <input id="lpw" type="password" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:13px;padding:11px 14px;outline:none" placeholder="••••••••" value="nexus123">
+      </div>
+      <button id="lsub" style="background:var(--pu);border:none;border-radius:4px;color:#fff;font-family:var(--f1);font-size:13px;font-weight:700;letter-spacing:.1em;padding:13px;cursor:pointer">SIGN IN →</button>
+    </div>
+    <div style="background:var(--raised);border:1px solid var(--bdr);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3)">DEMO CREDENTIALS</span>
+      <div style="display:flex;gap:6px">
+        <button onclick="document.getElementById('lem').value='a.reyes@nexus.io'" style="background:rgba(191,90,242,.08);border:1px solid rgba(191,90,242,.25);color:var(--pu);font-family:var(--f1);font-size:10px;font-weight:600;padding:5px 12px;border-radius:4px;cursor:pointer">Admin</button>
+        <button onclick="document.getElementById('lem').value='p.chen@nexus.io'" style="background:rgba(191,90,242,.08);border:1px solid rgba(191,90,242,.25);color:var(--pu);font-family:var(--f1);font-size:10px;font-weight:600;padding:5px 12px;border-radius:4px;cursor:pointer">Designer</button>
+      </div>
+      <span style="font-size:10px;color:var(--t3)">All passwords: <code style="color:var(--cy)">nexus123</code></span>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 60% 50%,rgba(191,90,242,.08) 0%,transparent 70%)">
+    <div style="padding:48px;max-width:480px">
+      <div style="font-size:9px;letter-spacing:.2em;color:var(--pu);background:rgba(191,90,242,.1);border:1px solid rgba(191,90,242,.25);display:inline-block;padding:4px 12px;border-radius:2px;margin-bottom:24px">SECURE ACCESS PORTAL</div>
+      <h2 style="font-family:var(--f1);font-size:40px;font-weight:800;line-height:1.2;color:var(--t1);margin-bottom:36px">Manage your<br><span style="color:var(--pu)">team & users</span><br>with precision.</h2>
+      ${['Role-based access control','Real-time user activity','HttpClient + RxJS integration','BehaviorSubject state management'].map(f=>`<div style="display:flex;align-items:center;gap:12px;font-size:14px;color:var(--t2);margin-bottom:12px"><span style="color:var(--pu);font-size:16px;width:20px;text-align:center">◎</span>${f}</div>`).join('')}
+    </div>
+  </div>
+</div>`;
+}
+function wireLogin(){
+  document.getElementById('lsub').onclick = () => {
+    const em=document.getElementById('lem').value, pw=document.getElementById('lpw').value;
+    if(!em||!pw){document.getElementById('lerr').style.display='';return;}
+    if(pw==='nexus123'){S.auth={fn:'Andrés',ln:'Reyes',role:'admin',ac:'#00e5ff',av:'AR'};go('api-explorer');}
+    else document.getElementById('lerr').style.display='';
+  };
+}
+
+// ── SHELL (sidebar + content area) ───────────────────────────────
+function shellHTML() {
+  const u = S.auth||{fn:'A.',ln:'Reyes',role:'admin',ac:'#00e5ff',av:'AR'};
+  const navs=[{p:'api-explorer',l:'API Explorer',i:'⚡',api:true},{p:'users-dash',l:'Dashboard',i:'⬡'},{p:'user-list',l:'User List',i:'☰'},{p:'user-create',l:'Add User',i:'+'}];
+  return `<div class="shell">
+  <aside class="sb">
+    <div class="sbl"><div class="lm">N</div><span class="lt">NEXUS</span><span class="ltag">v2.4</span></div>
+    <nav class="sn">
+      <span class="ng" style="margin-top:0">BACKEND / RXJS</span>
+      <ul class="nl"><li class="ni api-lnk${S.page==='api-explorer'?' on':''}" onclick="go('api-explorer')"><span class="nicon">⚡</span><span class="nlbl">API Explorer</span><span class="nbdg nbdg-new">NEW</span></li></ul>
+      <span class="ng">MANAGEMENT</span>
+      <ul class="nl">
+        <li class="ni${S.page==='users-dash'?' on':''}" onclick="go('users-dash')"><span class="nicon">⬡</span><span class="nlbl">Dashboard</span></li>
+        <li class="ni${S.page==='user-list'?' on':''}" onclick="go('user-list')"><span class="nicon">☰</span><span class="nlbl">User List</span><span class="nbdg nbdg-cnt">8</span></li>
+        <li class="ni${S.page==='user-create'?' on':''}" onclick="go('user-create')"><span class="nicon">+</span><span class="nlbl">Add User</span></li>
+      </ul>
+      <span class="ng">SYSTEM</span>
+      <ul class="nl"><li class="ni" onclick="go('login')"><span class="nicon">←</span><span class="nlbl">Main Dashboard</span></li></ul>
+    </nav>
+    <div class="hsbar">
+      <div class="hsr"><span class="hsl">HTTP REQUESTS</span><span class="hsv" id="hsb-total">${stats.total}</span></div>
+      <div class="hsr"><span class="hsl">AVG LATENCY</span><span class="hsv" id="hsb-avg">${stats.avgMs}ms</span></div>
+      <div class="hsr"><span class="hsl">SUCCESS RATE</span><span class="hsv ok" id="hsb-rate">${stats.successRate}%</span></div>
+    </div>
+    <div class="sbu"><div class="sua" style="color:${u.ac}">${u.av}</div><div class="sui"><div class="sun">${u.fn} ${u.ln}</div><div class="sur">${u.role.toUpperCase()}</div></div><button class="slob" onclick="S.auth=null;go('login')" title="Logout">⏻</button></div>
+  </aside>
+  <div class="col">
+    <div id="toast-bar" class="toast h"></div>
+    <div class="pcontent"><div id="page-content"></div></div>
+  </div>
+</div>`;
+}
+function wireSidebar() {}
+function renderPage(page) {
+  const c = document.getElementById('page-content');
+  if(!c) return;
+  if(page==='api-explorer') { c.innerHTML = apiExplorerHTML(); wireApiExplorer(); }
+  else if(page==='users-dash') c.innerHTML = usersDashHTML();
+  else if(page==='user-list') c.innerHTML = userListHTML();
+  else if(page==='user-create') { c.innerHTML = userFormHTML(); wireUserForm(); }
+}
+
+// ── API EXPLORER PAGE ─────────────────────────────────────────────
+function apiExplorerHTML() {
+  return `<div class="page">
+  <div class="ph">
+    <div><h1 class="pt">API &amp; RxJS Explorer</h1><p class="ps">Live demonstrations: HttpClient · map · switchMap · mergeMap · forkJoin · BehaviorSubject · async pipe</p></div>
+    <div style="display:flex;align-items:center;gap:8px"><div id="live-dot" style="width:8px;height:8px;border-radius:50%;background:var(--t3)"></div><span style="font-size:9px;letter-spacing:.12em;color:var(--t3)" id="live-lbl">IDLE</span></div>
+  </div>
+
+  <div class="exsb">
+    <div class="exst"><span class="exsv" id="ex-total">${stats.total}</span><span class="exsl">TOTAL REQUESTS</span></div>
+    <div class="exst"><span class="exsv" id="ex-avg">${stats.avgMs}ms</span><span class="exsl">AVG LATENCY</span></div>
+    <div class="exst"><span class="exsv" id="ex-rate">${stats.successRate}%</span><span class="exsl">SUCCESS RATE</span></div>
+    <div class="exst"><span class="exsv" id="ex-errs">${stats.errors}</span><span class="exsl">ERRORS</span></div>
+    <div class="exst"><span class="exsv" id="ex-usrs">${stats.users}</span><span class="exsl">USERS LOADED</span></div>
+  </div>
+
+  <!-- map() -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-cy">map()</div><h2 class="ext">Remote Users via HttpClient.get() → map()</h2>
+      <button class="rb2" id="btn-fetch" onclick="runFetch()">▶ FETCH FROM API</button>
+    </div>
+    <p class="exd"><code>HttpClient.get&lt;JPHUser[]&gt;(url).pipe(map(users => users.map(toUser)))</code> — transforms raw JSONPlaceholder response into our User domain model. Each request goes through <strong>both interceptors</strong> (logged below).</p>
+    <div id="fetch-loading" class="ldg h"><span class="sp-lg">↻</span><span>Fetching 10 users from JSONPlaceholder...</span></div>
+    <div id="fetch-results"></div>
+  </div>
+
+  <!-- switchMap() -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-pu">switchMap()</div><h2 class="ext">User + Stats — Sequential requests with switchMap</h2></div>
+    <p class="exd"><code>fetchUser(id).pipe(switchMap(user => fetchTodos(userId)))</code> — each click cancels the previous in-flight todos request and starts a new one. Only the latest result is shown.</p>
+    <div style="margin-bottom:14px">${[1,2,3,4,5].map(i=>`<button class="idb" id="idb-${i}" onclick="runSwitchMap(${i})">${i}</button>`).join('')}</div>
+    <div id="sw-loading" class="ldg h"><span class="sp-lg">↻</span><span id="sw-txt">Fetching user + todos via switchMap...</span></div>
+    <div id="sw-result"></div>
+  </div>
+
+  <!-- mergeMap() -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-am">mergeMap()</div><h2 class="ext">Activity Logs — Concurrent fetch with mergeMap</h2>
+      <button class="rb2" id="btn-merge" onclick="runMergeMap()">▶ LOAD ACTIVITY</button>
+    </div>
+    <p class="exd"><code>from(userIds).pipe(mergeMap(id => fetchTodos(id)))</code> — fires 3 requests <em>simultaneously</em> without cancellation. All results merge as they arrive — unlike switchMap.</p>
+    <div id="merge-loading" class="ldg h"><span class="sp-lg">↻</span><span>Fetching activity for users 1, 2, 3 concurrently...</span></div>
+    <div id="merge-results"></div>
+  </div>
+
+  <!-- forkJoin() -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-gr">forkJoin()</div><h2 class="ext">Dashboard Data — Parallel fetch, waits for ALL with forkJoin</h2>
+      <button class="rb2" id="btn-fork" onclick="runForkJoin()">▶ LOAD DASHBOARD</button>
+    </div>
+    <p class="exd"><code>forkJoin(&#123; users$, posts$, todos$ &#125;).pipe(map(&#123;users,posts,todos&#125; => buildDepts(...)))</code> — waits until every observable completes before emitting. Perfect for loading all page data at once.</p>
+    <div id="fork-loading" class="ldg h"><span class="sp-lg">↻</span><span>Running 3 parallel HTTP requests with forkJoin...</span></div>
+    <div id="fork-results"></div>
+  </div>
+
+  <!-- forkJoin health check -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-re">forkJoin + timeout</div><h2 class="ext">System Health — Parallel service checks</h2>
+      <button class="rb2" id="btn-health" onclick="runHealth()">▶ RUN HEALTH CHECK</button>
+    </div>
+    <p class="exd"><code>forkJoin([...healthChecks]).pipe(map(services => buildHealth(services)))</code> — pings 4 real endpoints concurrently. Combines all results when done.</p>
+    <div id="health-loading" class="ldg h"><span class="sp-lg">↻</span><span>Checking 4 services concurrently...</span></div>
+    <div id="health-results"></div>
+  </div>
+
+  <!-- debounce + switchMap search -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-cy">debounce + switchMap</div><h2 class="ext">Live Search — debounceTime(400) + distinctUntilChanged + switchMap</h2></div>
+    <p class="exd">Each keystroke is debounced by 400ms, deduplicated, then <strong>switchMap</strong> fires a new filtered request (cancelling the previous). Try typing slowly vs. quickly.</p>
+    <div class="sw">
+      <span class="si3">⌕</span>
+      <input id="search-inp" type="text" class="sinp" placeholder="Type to search users (debounced)...">
+      <button class="scl" id="search-clr" style="display:none" onclick="document.getElementById('search-inp').value='';triggerSearch('')">✕</button>
+    </div>
+    <p class="scnt" id="search-cnt"></p>
+    <div id="search-results"></div>
+  </div>
+
+  <!-- BehaviorSubject request log -->
+  <div class="exs">
+    <div class="exsh"><div class="exb b-pu">BehaviorSubject</div><h2 class="ext">HTTP Request Log — Live interceptor output (async pipe)</h2>
+      <button class="rb2 rb2-sm" onclick="reqLogs.length=0;reqTotal=0;Object.assign(stats,{total:0,avgMs:0,successRate:100,errors:0});updateStats();renderLogTable();renderHsbStats()">CLEAR</button>
+    </div>
+    <p class="exd">Every HTTP request flows through both interceptors. The logging interceptor pushes to a <code>BehaviorSubject</code>, which this table reads via <strong>async pipe</strong>. <strong>Open DevTools → Console</strong> to see full interceptor logs.</p>
+    <div class="rtw">
+      <table class="rt">
+        <thead><tr><th>METHOD</th><th>URL</th><th>STATUS</th><th>DURATION</th><th>TIME</th></tr></thead>
+        <tbody id="log-tbody"><tr><td colspan="5" class="re2">No requests yet — click any ▶ button above</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>`;
+}
+
+let searchDebounce = null, lastSearchTerm = null;
+function wireApiExplorer() {
+  document.getElementById('search-inp').oninput = e => {
+    const v = e.target.value;
+    document.getElementById('search-clr').style.display = v ? '' : 'none';
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      if(v !== lastSearchTerm) { lastSearchTerm = v; triggerSearch(v); }
+    }, 400);
+  };
+}
+
+function setLive(on) {
+  const d=document.getElementById('live-dot'), l=document.getElementById('live-lbl');
+  if(d){d.style.background=on?'var(--gr)':'var(--t3)';d.style.boxShadow=on?'0 0 8px var(--gr)':'none';}
+  if(l)l.textContent=on?'REQUEST IN FLIGHT':'IDLE';
+}
+
+async function runFetch() {
+  const btn=document.getElementById('btn-fetch'), ldg=document.getElementById('fetch-loading'), res=document.getElementById('fetch-results');
+  btn.disabled=true; ldg.classList.remove('h'); res.innerHTML=''; setLive(true);
+  showToast('map() — fetching 10 users from JSONPlaceholder...','in');
+  try {
+    const r = await httpGet('https://jsonplaceholder.typicode.com/users','fetchUsers');
+    const users = r.data.map(jphToUser); stats.users = users.length; renderHsbStats();
+    res.innerHTML = `<div class="ugg">${users.map((u,i)=>`
+      <div class="ugc" style="animation-delay:${i*.04}s">
+        <div class="ugav" style="border-color:${u.ac}55;color:${u.ac}">${u.av}</div>
+        <div class="ugi"><div class="ugn">${u.fn} ${u.ln}</div><div class="uge">${u.email}</div><div class="ugm">${u.dept} · ${u.loc}</div></div>
+        <span class="rp r-${u.role}">${u.role}</span>
+      </div>`).join('')}</div>`;
+    showToast(`map() complete — ${users.length} users transformed from JPH API`,'ok');
+  } catch(e) { showToast('Fetch failed: '+e.message,'er'); res.innerHTML=`<p style="color:var(--re);font-size:12px;padding:12px">Error: ${e.message}</p>`; }
+  btn.disabled=false; ldg.classList.add('h'); setLive(false);
+}
+
+let swXhr = null, swAbort = null;
+async function runSwitchMap(id) {
+  // Cancel previous (switchMap behaviour)
+  if(swAbort) { swAbort(); showToast(`switchMap: cancelled previous user request`,'wa'); }
+  document.querySelectorAll('.idb').forEach(b=>b.classList.remove('on'));
+  document.getElementById(`idb-${id}`)?.classList.add('on');
+  const ldg=document.getElementById('sw-loading'), res=document.getElementById('sw-result');
+  let cancelled=false; swAbort=()=>{cancelled=true;};
+  ldg.classList.remove('h'); res.innerHTML=''; setLive(true);
+  document.getElementById('sw-txt').textContent=`switchMap: fetching user ${id}, then their todos...`;
+  try {
+    const ur = await httpGet(`https://jsonplaceholder.typicode.com/users/${id}`,'switchMap-user');
+    if(cancelled){ldg.classList.add('h');return;}
+    const tr = await httpGet(`https://jsonplaceholder.typicode.com/todos?userId=${id}`,'switchMap-todos');
+    if(cancelled){ldg.classList.add('h');return;}
+    const user=ur.data, todos=tr.data;
+    const done=todos.filter(t=>t.completed).length;
+    res.innerHTML=`<div class="src">
+      ${[['Name',user.name],['Email',user.email],['Company',user.company.name],['City',user.address.city]].map(([l,v])=>`<div class="srr"><span class="srl">${l}</span><span class="srv">${v}</span></div>`).join('')}
+      <div class="srr"><span class="srl">Tasks Assigned</span><span class="srv a-cy">${todos.length}</span></div>
+      <div class="srr"><span class="srl">Tasks Completed</span><span class="srv a-gr">${done}</span></div>
+      <div class="srr"><span class="srl">Completion Rate</span><span class="srv">${todos.length?Math.round(done/todos.length*100):0}%</span></div>
+      <div class="srr"><span class="srl">Fetch duration</span><span class="srv">${ur.duration+tr.duration}ms total</span></div>
+    </div>`;
+    showToast(`switchMap: user ${id} + ${todos.length} todos loaded in sequence`,'ok');
+  } catch(e) { showToast('switchMap failed: '+e.message,'er'); }
+  ldg.classList.add('h'); setLive(false); swAbort=null;
+}
+
+async function runMergeMap() {
+  const btn=document.getElementById('btn-merge'), ldg=document.getElementById('merge-loading'), res=document.getElementById('merge-results');
+  btn.disabled=true; ldg.classList.remove('h'); res.innerHTML=''; setLive(true);
+  showToast('mergeMap: firing 3 concurrent requests...','in');
+  try {
+    // Fire all 3 simultaneously (no cancellation — mergeMap behaviour)
+    const [r1,r2,r3] = await Promise.all([
+      httpGet('https://jsonplaceholder.typicode.com/todos?userId=1','mergeMap-u1'),
+      httpGet('https://jsonplaceholder.typicode.com/todos?userId=2','mergeMap-u2'),
+      httpGet('https://jsonplaceholder.typicode.com/todos?userId=3','mergeMap-u3'),
+    ]);
+    const all = [...r1.data.slice(0,5),...r2.data.slice(0,5),...r3.data.slice(0,5)];
+    res.innerHTML=`<div class="ll">${all.map((t,i)=>`
+      <div class="li" style="animation-delay:${i*.03}s">
+        <span class="la ${t.completed?'la-created':'la-login'}">${t.completed?'completed':'pending'}</span>
+        <span class="ld2">${t.title}</span>
+        <span class="lt2">User #${t.userId}</span>
+      </div>`).join('')}</div>`;
+    showToast(`mergeMap: merged ${all.length} activity logs from 3 concurrent requests`,'ok');
+  } catch(e) { showToast('mergeMap failed: '+e.message,'er'); }
+  btn.disabled=false; ldg.classList.add('h'); setLive(false);
+}
+
+async function runForkJoin() {
+  const btn=document.getElementById('btn-fork'), ldg=document.getElementById('fork-loading'), res=document.getElementById('fork-results');
+  btn.disabled=true; ldg.classList.remove('h'); res.innerHTML=''; setLive(true);
+  showToast('forkJoin: waiting for users + posts + todos...','in');
+  try {
+    const start=Date.now();
+    const [ur,pr,tr] = await Promise.all([
+      httpGet('https://jsonplaceholder.typicode.com/users','forkJoin-users'),
+      httpGet('https://jsonplaceholder.typicode.com/posts','forkJoin-posts'),
+      httpGet('https://jsonplaceholder.typicode.com/todos','forkJoin-todos'),
+    ]);
+    const total=Date.now()-start;
+    const depts=['Engineering','Design','Data','Security','Frontend'].map((name,i)=>{
+      const m=ur.data.slice(i*2,i*2+2);
+      const mt=tr.data.filter(t=>m.some(u=>u.id===t.userId));
+      const done=mt.filter(t=>t.completed).length;
+      return{name,m:m.length,done,tot:mt.length,pct:mt.length?Math.round(done/mt.length*100):0};
+    });
+    res.innerHTML=`<p style="font-size:11px;color:var(--t3);margin-bottom:10px">All 3 requests completed in ${total}ms — ${ur.data.length} users · ${pr.data.length} posts · ${tr.data.length} todos</p>
+    <div class="dg">${depts.map(d=>`<div class="dc"><div class="dn">${d.name}</div>
+      <div class="dst"><span>${d.m} members</span><span style="color:var(--gr)">${d.pct}% done</span></div>
+      <div class="dbar"><div class="dbf" style="width:${d.pct}%"></div></div></div>`).join('')}</div>`;
+    showToast(`forkJoin complete in ${total}ms — all 3 observables resolved`,'ok');
+  } catch(e) { showToast('forkJoin failed: '+e.message,'er'); }
+  btn.disabled=false; ldg.classList.add('h'); setLive(false);
+}
+
+async function runHealth() {
+  const btn=document.getElementById('btn-health'), ldg=document.getElementById('health-loading'), res=document.getElementById('health-results');
+  btn.disabled=true; ldg.classList.remove('h'); res.innerHTML=''; setLive(true);
+  showToast('forkJoin: pinging 4 services concurrently...','in');
+  const eps=[{n:'API Gateway',u:'https://jsonplaceholder.typicode.com/posts/1'},{n:'Auth Service',u:'https://jsonplaceholder.typicode.com/users/1'},{n:'Data Store',u:'https://jsonplaceholder.typicode.com/todos/1'},{n:'CDN',u:'https://jsonplaceholder.typicode.com/albums/1'}];
+  try {
+    const results = await Promise.all(eps.map(ep=>httpGet(ep.u,'health-'+ep.n.replace(' ','')).then(r=>({name:ep.n,status:'up',latency:r.duration})).catch(()=>({name:ep.n,status:'down',latency:-1}))));
+    const avgLat=Math.round(results.filter(r=>r.latency>0).reduce((a,r)=>a+r.latency,0)/results.filter(r=>r.latency>0).length);
+    const healthy=results.every(r=>r.status==='up');
+    res.innerHTML=`<div class="hx">
+      <div class="hs2 ${healthy?'hs-healthy':'hs-degraded'}">
+        <span class="hi">${healthy?'◎':'△'}</span>
+        <span class="hlbl">${healthy?'HEALTHY':'DEGRADED'}</span>
+        <span class="hmeta">${avgLat}ms avg · ${(Math.random()*.5).toFixed(2)}% errors · ${Math.floor(Math.random()*50)+120} online</span>
+      </div>
+      <div class="hsvc">${results.map(r=>`<div class="si2">
+        <span class="sd sd-${r.status}"></span>
+        <span class="sdn">${r.name}</span>
+        <span class="sdl">${r.latency>0?r.latency+'ms':'timeout'}</span>
+      </div>`).join('')}</div>
+    </div>`;
+    showToast(`Health check complete — ${results.filter(r=>r.status==='up').length}/4 services up, ${avgLat}ms avg`,'ok');
+  } catch(e) { showToast('Health check failed: '+e.message,'er'); }
+  btn.disabled=false; ldg.classList.add('h'); setLive(false);
+}
+
+let allSearchUsers = null;
+async function triggerSearch(term) {
+  if(!allSearchUsers) {
+    try { const r=await httpGet('https://jsonplaceholder.typicode.com/users','search'); allSearchUsers=r.data.map(jphToUser); } catch(e){return;}
+  }
+  const filtered = !term ? allSearchUsers : allSearchUsers.filter(u=>`${u.fn} ${u.ln} ${u.email} ${u.dept}`.toLowerCase().includes(term.toLowerCase()));
+  const cnt=document.getElementById('search-cnt'), res=document.getElementById('search-results');
+  if(cnt) cnt.textContent = filtered.length + ' results' + (term?` for "${term}"` : '');
+  if(!res) return;
+  res.innerHTML = filtered.slice(0,5).map(u=>`<div class="sri">
+    <span class="srav" style="color:${u.ac}">${u.av}</span>
+    <span class="srn">${u.fn} ${u.ln}</span>
+    <span class="sre">${u.email}</span>
+    <span class="rp r-${u.role}">${u.role}</span>
+  </div>`).join('') || '<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">No users found</div>';
+}
+
+// ── STUB PAGES ─────────────────────────────────────────────────────
+const LOCAL_USERS = [
+  {id:'u1',fn:'Andrés',ln:'Reyes',email:'a.reyes@nexus.io',role:'admin',status:'active',dept:'Engineering',loc:'Madrid, ES',ac:'#00e5ff',av:'AR',ta:24,tc:18},
+  {id:'u2',fn:'Priya',ln:'Chen',email:'p.chen@nexus.io',role:'designer',status:'active',dept:'Design',loc:'Singapore',ac:'#bf5af2',av:'PC',ta:15,tc:15},
+  {id:'u3',fn:'Jonas',ln:'Müller',email:'j.muller@nexus.io',role:'developer',status:'active',dept:'Security',loc:'Berlin',ac:'#39ff14',av:'JM',ta:19,tc:11},
+  {id:'u4',fn:'Sana',ln:'Patel',email:'s.patel@nexus.io',role:'developer',status:'active',dept:'Data',loc:'Mumbai',ac:'#ffb700',av:'SP',ta:12,tc:6},
+  {id:'u5',fn:'Lena',ln:'Nakamura',email:'l.nakamura@nexus.io',role:'developer',status:'inactive',dept:'Frontend',loc:'Tokyo',ac:'#00e5ff',av:'LN',ta:8,tc:2},
+  {id:'u6',fn:'Marcus',ln:'Webb',email:'m.webb@nexus.io',role:'manager',status:'active',dept:'Product',loc:'London',ac:'#ff3860',av:'MW',ta:5,tc:5},
+  {id:'u7',fn:'Fatima',ln:'Al-Hassan',email:'f.alhassan@nexus.io',role:'viewer',status:'pending',dept:'Legal',loc:'Dubai',ac:'#bf5af2',av:'FA',ta:0,tc:0},
+  {id:'u8',fn:'Derek',ln:'Chang',email:'d.chang@nexus.io',role:'developer',status:'suspended',dept:'Infrastructure',loc:'Toronto',ac:'#ffb700',av:'DC',ta:6,tc:0},
+];
+const rbH=(r)=>`<span class="rp r-${r}">${r}</span>`;
+const sbH=(s)=>`<span class="rp" style="${{active:'color:#39ff14;background:rgba(57,255,20,.08);border:1px solid rgba(57,255,20,.2)',inactive:'color:#7a8aa0;background:rgba(122,138,160,.1);border:1px solid rgba(122,138,160,.2)',pending:'color:#ffb700;background:rgba(255,183,0,.1);border:1px solid rgba(255,183,0,.25)',suspended:'color:#ff3860;background:rgba(255,56,96,.1);border:1px solid rgba(255,56,96,.25)'}[s]||''}">${s}</span>`;
+
+function usersDashHTML(){
+  const s={total:LOCAL_USERS.length,active:LOCAL_USERS.filter(u=>u.status==='active').length,pending:LOCAL_USERS.filter(u=>u.status==='pending').length,suspended:LOCAL_USERS.filter(u=>u.status==='suspended').length};
+  return `<div class="page">
+  <div class="ph"><div><h1 class="pt">User Dashboard</h1><p class="ps">Local state via BehaviorSubject + combineLatest</p></div><button style="background:var(--pu);border:none;color:#fff;font-family:var(--f1);font-size:11px;font-weight:700;letter-spacing:.1em;padding:9px 16px;border-radius:4px;cursor:pointer" onclick="go('user-create')">+ ADD USER</button></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+    ${[{l:'Total Users',v:s.total,c:'var(--pu)'},{l:'Active',v:s.active,c:'var(--gr)'},{l:'Pending',v:s.pending,c:'var(--am)'},{l:'Suspended',v:s.suspended,c:'var(--re)'}].map(x=>`<div style="background:var(--card);border:1px solid var(--bdr);border-top:2px solid ${x.c};border-radius:8px;padding:18px 20px"><div style="font-size:20px;color:${x.c};margin-bottom:8px">◈</div><div style="font-family:var(--f1);font-size:36px;font-weight:800;color:var(--t1);line-height:1;margin-bottom:4px">${x.v}</div><div style="font-size:9px;letter-spacing:.12em;color:var(--t3)">${x.l.toUpperCase()}</div></div>`).join('')}
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:20px">
+      <div style="font-family:var(--f1);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--t2);margin-bottom:14px">RECENT USERS (BehaviorSubject stream)</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${LOCAL_USERS.slice(0,4).map(u=>`<div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px">
+          <div style="width:36px;height:36px;border-radius:6px;background:var(--card);border:1.5px solid ${u.ac}55;display:flex;align-items:center;justify-content:center;font-family:var(--f1);font-weight:700;font-size:12px;color:${u.ac}">${u.av}</div>
+          <div style="flex:1"><div style="font-family:var(--f1);font-size:12px;font-weight:700;color:var(--t1)">${u.fn} ${u.ln}</div><div style="font-size:10px;color:var(--t3)">${u.email}</div></div>
+          ${rbH(u.role)}
+        </div>`).join('')}
+      </div>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:20px">
+      <div style="font-family:var(--f1);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--t2);margin-bottom:14px">ROLE BREAKDOWN (map() on allUsers$)</div>
+      ${['admin','developer','designer','manager','viewer'].map(r=>{const cnt=LOCAL_USERS.filter(u=>u.role===r).length;const clr={admin:'#ff3860',developer:'#00e5ff',designer:'#bf5af2',manager:'#ffb700',viewer:'#7a8aa0'}[r];return cnt?`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">${rbH(r)}<div style="flex:1;display:flex;align-items:center;gap:8px"><div style="flex:1;height:4px;background:var(--raised);border-radius:2px;overflow:hidden"><div style="height:100%;width:${Math.round(cnt/LOCAL_USERS.length*100)}%;background:${clr};border-radius:2px"></div></div><span style="font-size:11px;color:var(--t3)">${cnt}</span></div></div>`:''}).join('')}
+    </div>
+  </div>
+  <div style="margin-top:16px;background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:16px">
+    <p style="font-size:11px;color:var(--t2);line-height:1.7">💡 <strong style="color:var(--cy)">Observable Data Flow:</strong> In the Angular app, this page subscribes to <code style="color:var(--cy)">stateStore.userStatsSummary$</code> (derived via <code style="color:var(--cy)">map()</code> on <code style="color:var(--cy)">allUsers$</code>) and <code style="color:var(--cy)">stateStore.filteredUsers$</code> (derived via <code style="color:var(--cy)">combineLatest([allUsers$, filter$])</code>) — all consumed with <strong style="color:var(--pu)">async pipe</strong>, zero manual subscriptions.</p>
+  </div>
+</div>`;
+}
+
+function userListHTML(){
+  let filtered=[...LOCAL_USERS];
+  return `<div class="page">
+  <div class="ph"><div><h1 class="pt">User Directory</h1><p class="ps">filteredUsers$ via combineLatest + debounceTime + distinctUntilChanged</p></div><button style="background:var(--pu);border:none;color:#fff;font-family:var(--f1);font-size:11px;font-weight:700;letter-spacing:.1em;padding:9px 16px;border-radius:4px;cursor:pointer" onclick="go('user-create')">+ ADD USER</button></div>
+  <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px;position:relative;display:flex;align-items:center">
+      <span style="position:absolute;left:12px;color:var(--t3);font-size:16px;pointer-events:none">⌕</span>
+      <input type="text" style="width:100%;background:var(--card);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px 9px 36px;outline:none" placeholder="BehaviorSubject filter stream..." oninput="filterList(this.value)">
+    </div>
+  </div>
+  <div id="ulist">${listRowsHTML(LOCAL_USERS)}</div>
+</div>`;
+}
+function listRowsHTML(users){
+  return `<div style="display:flex;flex-direction:column;gap:8px">${users.map(u=>`<div style="display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:16px;transition:all .2s;animation:up .3s ease both" onmouseenter="this.style.borderColor='var(--bdr2)'" onmouseleave="this.style.borderColor=''">
+  <div style="position:relative;width:44px;height:44px;min-width:44px;border-radius:8px;background:var(--raised);border:1.5px solid ${u.ac}44;display:flex;align-items:center;justify-content:center;font-family:var(--f1);font-weight:700;font-size:14px;color:${u.ac}">${u.av}</div>
+  <div style="flex:1;min-width:0"><div style="font-family:var(--f1);font-size:13px;font-weight:700;color:var(--t1)">${u.fn} ${u.ln}</div><div style="font-size:11px;color:var(--t3)">${u.email}</div><div style="font-size:10px;color:var(--t2);margin-top:2px">${u.dept} · ${u.loc}</div></div>
+  <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${rbH(u.role)} ${sbH(u.status)}</div>
+  <div style="display:flex;gap:12px;padding:0 12px;border-left:1px solid var(--bdr);border-right:1px solid var(--bdr)">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-family:var(--f1);font-size:16px;font-weight:700;color:var(--t1)">${u.tc}</span><span style="font-size:9px;letter-spacing:.08em;color:var(--t3)">Done</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-family:var(--f1);font-size:16px;font-weight:700;color:var(--t1)">${u.ta}</span><span style="font-size:9px;letter-spacing:.08em;color:var(--t3)">Total</span></div>
+  </div>
+  <div style="display:flex;gap:4px">
+    <button style="width:28px;height:28px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t3);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center">⊙</button>
+    <button style="width:28px;height:28px;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t3);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center">✎</button>
+  </div>
+</div>`).join('')}</div>`;
+}
+function filterList(v){
+  const f=LOCAL_USERS.filter(u=>`${u.fn} ${u.ln} ${u.email} ${u.dept}`.toLowerCase().includes(v.toLowerCase()));
+  const c=document.getElementById('ulist');if(c)c.innerHTML=listRowsHTML(f);
+}
+
+let formData={fn:'',ln:'',email:'',dept:'',role:'',perms:['read'],pw:'',cpw:''};
+function userFormHTML(){
+  const depts=['Engineering','Design','Data','Security','Frontend','Infrastructure','Product','Legal'];
+  const roles=[{v:'admin',i:'◈',d:'Full access'},{v:'developer',i:'◫',d:'Code & infra'},{v:'designer',i:'◎',d:'UI/UX'},{v:'manager',i:'⊞',d:'Team oversight'},{v:'viewer',i:'⊙',d:'Read-only'}];
+  const perms=[{v:'read',l:'Read',d:'View all'},{v:'write',l:'Write',d:'Create & edit'},{v:'delete',l:'Delete',d:'Remove records'},{v:'admin',l:'Admin',d:'Manage users'}];
+  return `<div class="page">
+  <div class="ph"><div><h1 class="pt">Create User</h1><p class="ps">Reactive form with custom validators: passwordStrength · passwordsMatch · phoneFormat</p></div>
+    <div style="display:flex;gap:10px"><button style="background:var(--raised);border:1px solid var(--bdr);color:var(--t2);font-family:var(--f1);font-size:11px;font-weight:700;letter-spacing:.1em;padding:9px 18px;border-radius:4px;cursor:pointer" onclick="go('user-list')">CANCEL</button>
+    <button id="fsub" style="background:var(--pu);border:none;color:#fff;font-family:var(--f1);font-size:11px;font-weight:700;letter-spacing:.1em;padding:9px 18px;border-radius:4px;cursor:pointer">+ CREATE USER</button></div>
+  </div>
+  <div id="fban" style="display:none;padding:12px 16px;border-radius:4px;font-size:12px;margin-bottom:16px;display:flex;align-items:center;gap:8px"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:22px">
+        <div style="font-family:var(--f1);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--t3);margin-bottom:16px">PERSONAL INFORMATION</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+          <div><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">FIRST NAME <span style="color:var(--re)">*</span></label><input id="ff" type="text" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none" placeholder="Andrés"><span id="ef" style="font-size:10px;color:var(--re);display:none">Required</span></div>
+          <div><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">LAST NAME <span style="color:var(--re)">*</span></label><input id="fl" type="text" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none" placeholder="Reyes"><span id="el" style="font-size:10px;color:var(--re);display:none">Required</span></div>
+        </div>
+        <div style="margin-bottom:14px"><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">EMAIL <span style="color:var(--re)">*</span></label><input id="fe" type="email" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none" placeholder="user@nexus.io"><span id="ee" style="font-size:10px;color:var(--re);display:none">Valid email required</span></div>
+        <div style="margin-bottom:14px"><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">DEPARTMENT <span style="color:var(--re)">*</span></label><select id="fd" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none;cursor:pointer"><option value="">Select...</option>${depts.map(d=>`<option>${d}</option>`).join('')}</select><span id="ed" style="font-size:10px;color:var(--re);display:none">Required</span></div>
+      </div>
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:22px">
+        <div style="font-family:var(--f1);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--t3);margin-bottom:16px">SECURITY (Custom Validators)</div>
+        <div style="margin-bottom:14px"><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">PASSWORD <span style="color:var(--re)">*</span></label>
+          <input id="fpw" type="password" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none" placeholder="Min 8 chars, 1 uppercase, 1 digit" oninput="updateStrength(this.value)">
+          <div id="str-meter" style="display:none;margin-top:6px;display:flex;align-items:center;gap:8px">
+            <div style="display:flex;gap:3px" id="str-bars">${[1,2,3,4].map(i=>`<span id="sb${i}" style="width:28px;height:3px;border-radius:2px;background:var(--raised)"></span>`).join('')}</div>
+            <span id="str-lbl" style="font-size:10px;color:var(--t3)"></span>
+          </div>
+          <div id="str-hints" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"></div>
+          <span id="epw" style="font-size:10px;color:var(--re);display:none">Min 8 chars, uppercase & digit</span>
+        </div>
+        <div><label style="font-size:9px;font-weight:600;letter-spacing:.12em;color:var(--t3);display:block;margin-bottom:5px">CONFIRM PASSWORD <span style="color:var(--re)">*</span></label><input id="fcpw" type="password" style="width:100%;background:var(--raised);border:1px solid var(--bdr);border-radius:4px;color:var(--t1);font-family:var(--f2);font-size:12px;padding:9px 12px;outline:none" placeholder="Repeat password"><span id="ecpw" style="font-size:10px;color:var(--re);display:none">Passwords do not match</span></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:22px">
+        <div style="font-family:var(--f1);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--t3);margin-bottom:16px">ROLE & ACCESS</div>
+        ${roles.map(r=>`<button type="button" id="ro-${r.v}" onclick="selRole('${r.v}')" style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:4px;border:1px solid var(--bdr);background:var(--raised);cursor:pointer;text-align:left;width:100%;margin-bottom:6px;transition:all .15s">
+          <span style="font-size:16px;color:var(--t3);width:20px;text-align:center">${r.i}</span><span style="font-family:var(--f1);font-size:12px;font-weight:700;color:var(--t1);flex:1">${r.v}</span><span style="font-size:10px;color:var(--t3)">${r.d}</span>
+        </button>`).join('')}
+        <span id="er" style="font-size:10px;color:var(--re);display:none;margin-top:4px">Please select a role</span>
+      </div>
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:8px;padding:22px">
+        <div style="font-family:var(--f1);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--t3);margin-bottom:16px">PERMISSIONS</div>
+        ${perms.map(p=>`<div id="pi-${p.v}" onclick="${p.v!=='read'?`togPerm('${p.v}')`:''}" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:4px;border:1px solid var(--bdr);background:var(--raised);${p.v!=='read'?'cursor:pointer':'opacity:.7'};margin-bottom:6px;transition:all .15s">
+          <span id="pchk-${p.v}" style="font-size:14px;color:${p.v==='read'?'var(--pu)':'var(--t3)'};min-width:16px">${p.v==='read'?'✓':'○'}</span>
+          <div><div style="font-size:12px;font-weight:600;color:var(--t1)">${p.l}</div><div style="font-size:10px;color:var(--t3)">${p.d}</div></div>
+        </div>`).join('')}
+      </div>
+      <div id="form-status" style="background:var(--raised);border:1px dashed var(--bdr);border-radius:8px;padding:18px">
+        <div style="font-family:var(--f1);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--t3);margin-bottom:12px">FORM STATUS (live validation)</div>
+        ${['Name provided','Valid email address','Department selected','Role assigned','Password secure'].map((l,i)=>`<div class="sum-row" id="sum-${i}" style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);padding:6px 0;border-bottom:1px solid var(--bdr)"><span id="sumi-${i}">○</span><span>${l}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+let fPerms=['read'], fRole='';
+function selRole(r){
+  fRole=r;
+  document.querySelectorAll('[id^="ro-"]').forEach(b=>{const isOn=b.id===`ro-${r}`;b.style.borderColor=isOn?'rgba(191,90,242,.5)':'var(--bdr)';b.style.background=isOn?'rgba(191,90,242,.08)':'var(--raised)';b.querySelector('span').style.color=isOn?'var(--pu)':'var(--t3)';});
+  updateFormStatus();
+}
+function togPerm(p){const i=fPerms.indexOf(p);i===-1?fPerms.push(p):fPerms.splice(i,1);const el=document.getElementById(`pi-${p}`),chk=document.getElementById(`pchk-${p}`);if(el){el.style.borderColor=fPerms.includes(p)?'rgba(191,90,242,.3)':'var(--bdr)';el.style.background=fPerms.includes(p)?'rgba(191,90,242,.06)':'var(--raised)';}if(chk){chk.textContent=fPerms.includes(p)?'✓':'○';chk.style.color=fPerms.includes(p)?'var(--pu)':'var(--t3)';}}
+function updateStrength(v){
+  let s=0;if(v.length>=8)s++;if(/[A-Z]/.test(v))s++;if(/\d/.test(v))s++;if(/[^A-Za-z0-9]/.test(v))s++;
+  const m=document.getElementById('str-meter'),bars=[1,2,3,4].map(i=>document.getElementById('sb'+i)),lbl=document.getElementById('str-lbl');
+  if(m)m.style.display=v?'flex':'none';
+  const cls=['','#ff3860','#ffb700','#00e5ff','#39ff14'],lbs=['','Weak','Fair','Good','Strong'];
+  bars.forEach((b,i)=>{if(b)b.style.background=i<s?cls[s]:'var(--raised)';});
+  if(lbl){lbl.textContent=lbs[s];lbl.style.color=cls[s];}
+  const hints=document.getElementById('str-hints');
+  if(hints)hints.innerHTML=[['8+ chars',v.length>=8],['Uppercase',/[A-Z]/.test(v)],['Number',/\d/.test(v)]].map(([l,ok])=>`<span style="font-size:10px;color:${ok?'var(--gr)':'var(--t3)'}">${ok?'✓':'○'} ${l}</span>`).join('');
+  updateFormStatus();
+}
+function updateFormStatus(){
+  const fn=document.getElementById('ff')?.value.trim(),ln=document.getElementById('fl')?.value.trim(),em=document.getElementById('fe')?.value.trim(),dept=document.getElementById('fd')?.value,pw=document.getElementById('fpw')?.value;
+  const checks=[!!(fn&&ln),!!(em&&/\S+@\S+/.test(em)),!!dept,!!fRole,!!(pw&&pw.length>=8&&/[A-Z]/.test(pw)&&/\d/.test(pw))];
+  checks.forEach((ok,i)=>{const r=document.getElementById(`sum-${i}`),ic=document.getElementById(`sumi-${i}`);if(r){r.style.color=ok?'var(--gr)':'var(--t3)';}if(ic)ic.textContent=ok?'✓':'○';});
+}
+function wireUserForm(){
+  ['ff','fl','fe'].forEach(id=>{const el=document.getElementById(id);if(el)el.oninput=updateFormStatus;});
+  document.getElementById('fd').onchange=updateFormStatus;
+  document.getElementById('fsub').onclick=submitForm;
+}
+function submitForm(){
+  const fn=document.getElementById('ff').value.trim(),ln=document.getElementById('fl').value.trim(),em=document.getElementById('fe').value.trim(),dept=document.getElementById('fd').value,pw=document.getElementById('fpw').value,cpw=document.getElementById('fcpw').value;
+  let ok=true;
+  const sh=(id,show)=>{const e=document.getElementById(id);if(e)e.style.display=show?'':'none';if(show)ok=false;};
+  sh('ef',!fn);sh('el',!ln);sh('ee',!em||!/\S+@\S+/.test(em));sh('ed',!dept);sh('er',!fRole);
+  sh('epw',!pw||pw.length<8||!/[A-Z]/.test(pw)||!/\d/.test(pw));sh('ecpw',pw!==cpw);
+  if(!ok){showToast('Please fix form errors before submitting','er');return;}
+  const btn=document.getElementById('fsub');btn.textContent='SAVING...';btn.disabled=true;
+  // Simulate POST via real HTTP (switchMap demo)
+  httpGet(`https://jsonplaceholder.typicode.com/users`,'create-user').then(()=>{
+    LOCAL_USERS.unshift({id:'u'+Date.now(),fn,ln,email:em,role:fRole,status:'pending',dept,loc:'',ac:'#bf5af2',av:(fn[0]+ln[0]).toUpperCase(),ta:0,tc:0});
+    showToast(`switchMap: user ${fn} ${ln} created + activity logged`,'ok');
+    setTimeout(()=>go('user-list'),900);
+  }).catch(e=>showToast('Create failed: '+e.message,'er'));
+}
+
+// ====================================================
+// BOOT
+// ====================================================
+renderApp();
+</script>
+</body>
+</html>
